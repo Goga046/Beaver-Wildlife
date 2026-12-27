@@ -21,11 +21,11 @@ public final class BeaverModel extends EntityModel<LivingEntityRenderState> {
     }
     public static LayerDefinition createBodyLayer() {
         MeshDefinition mesh=new MeshDefinition(); PartDefinition root=mesh.getRoot();
-        PartDefinition body=root.addOrReplaceChild("body",CubeListBuilder.create(),PartPose.offset(0,10.5F,0));
+        PartDefinition body=root.addOrReplaceChild("body",CubeListBuilder.create(),PartPose.offset(0,18.5F,0));
         body.addOrReplaceChild("torso",CubeListBuilder.create().texOffs(0,0).addBox(-3.5F,-3.5F,-4.5F,7,6,9),PartPose.ZERO);
         body.addOrReplaceChild("belly",CubeListBuilder.create().texOffs(28,16).addBox(-2.5F,1.7F,-4,5,1,8),PartPose.ZERO);
 
-        PartDefinition head=root.addOrReplaceChild("head",CubeListBuilder.create(),PartPose.offset(0,9.6F,-4.2F));
+        PartDefinition head=root.addOrReplaceChild("head",CubeListBuilder.create(),PartPose.offset(0,17.6F,-4.2F));
         head.addOrReplaceChild("head_main",CubeListBuilder.create().texOffs(0,16).addBox(-3,-2.8F,-4.8F,6,5,5),PartPose.ZERO);
         head.addOrReplaceChild("cheeks",CubeListBuilder.create().texOffs(0,27).addBox(-3.05F,0.25F,-4.9F,6,2,3),PartPose.ZERO);
         head.addOrReplaceChild("snout",CubeListBuilder.create().texOffs(20,27).addBox(-2,0.1F,-6.3F,4,2,2),PartPose.ZERO);
@@ -38,16 +38,16 @@ public final class BeaverModel extends EntityModel<LivingEntityRenderState> {
         head.addOrReplaceChild("tooth_l",CubeListBuilder.create().texOffs(49,30).addBox(-1.05F,1.6F,-6.1F,1,2,0),PartPose.ZERO);
         head.addOrReplaceChild("tooth_r",CubeListBuilder.create().texOffs(54,30).addBox(0.05F,1.6F,-6.1F,1,2,0),PartPose.ZERO);
 
-        PartDefinition tail=root.addOrReplaceChild("tail",CubeListBuilder.create(),PartPose.offset(0,11.8F,4.3F));
-        tail.addOrReplaceChild("tail_paddle",CubeListBuilder.create().texOffs(33,8).addBox(-2.5F,-0.3F,-0.1F,5,1,9),PartPose.ZERO);
-        PartDefinition armL=root.addOrReplaceChild("arm_l",CubeListBuilder.create(),PartPose.offset(-2.6F,11.8F,-3.2F));
+        PartDefinition tail=root.addOrReplaceChild("tail",CubeListBuilder.create(),PartPose.offset(0,19.8F,4.3F));
+        tail.addOrReplaceChild("tail_paddle",CubeListBuilder.create().texOffs(42,0).addBox(-2.5F,-0.3F,-0.1F,5,1,9),PartPose.ZERO);
+        PartDefinition armL=root.addOrReplaceChild("arm_l",CubeListBuilder.create(),PartPose.offset(-2.6F,19.8F,-3.2F));
         armL.addOrReplaceChild("arm_l_mesh",CubeListBuilder.create().texOffs(0,34).addBox(-1.1F,-0.3F,-1,2,4,2),PartPose.ZERO);
-        PartDefinition armR=root.addOrReplaceChild("arm_r",CubeListBuilder.create(),PartPose.offset(2.6F,11.8F,-3.2F));
+        PartDefinition armR=root.addOrReplaceChild("arm_r",CubeListBuilder.create(),PartPose.offset(2.6F,19.8F,-3.2F));
         armR.addOrReplaceChild("arm_r_mesh",CubeListBuilder.create().texOffs(28,34).addBox(-0.9F,-0.3F,-1,2,4,2),PartPose.ZERO);
-        PartDefinition legL=root.addOrReplaceChild("leg_l",CubeListBuilder.create(),PartPose.offset(-2.8F,11.5F,2.6F));
+        PartDefinition legL=root.addOrReplaceChild("leg_l",CubeListBuilder.create(),PartPose.offset(-2.8F,19.5F,2.6F));
         legL.addOrReplaceChild("leg_l_mesh",CubeListBuilder.create().texOffs(10,34).addBox(-1.2F,-0.3F,-1.4F,2,4,3),PartPose.ZERO);
         legL.addOrReplaceChild("foot_l_mesh",CubeListBuilder.create().texOffs(0,42).addBox(-1.5F,3.5F,-3,3,1,4),PartPose.ZERO);
-        PartDefinition legR=root.addOrReplaceChild("leg_r",CubeListBuilder.create(),PartPose.offset(2.8F,11.5F,2.6F));
+        PartDefinition legR=root.addOrReplaceChild("leg_r",CubeListBuilder.create(),PartPose.offset(2.8F,19.5F,2.6F));
         legR.addOrReplaceChild("leg_r_mesh",CubeListBuilder.create().texOffs(37,34).addBox(-0.8F,-0.3F,-1.4F,2,4,3),PartPose.ZERO);
         legR.addOrReplaceChild("foot_r_mesh",CubeListBuilder.create().texOffs(16,42).addBox(-1.5F,3.5F,-3,3,1,4),PartPose.ZERO);
         return LayerDefinition.create(mesh,64,64);
