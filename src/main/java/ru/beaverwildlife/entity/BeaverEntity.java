@@ -256,9 +256,9 @@ public class BeaverEntity extends Animal {
     private boolean tryBuildDamSection() {
         BlockPos origin = blockPosition();
         for (int dy = -1; dy <= 1; dy++) {
-            for (int radius = 0; radius <= 7; radius++) {
-                for (int side = -1; side <= 1; side += 2) {
-                    BlockPos center = origin.offset(0, dy, side * radius);
+            for (int dx = -7; dx <= 7; dx++) {
+                for (int dz = -7; dz <= 7; dz++) {
+                    BlockPos center = origin.offset(dx, dy, dz);
                     if (tryBuildAcross(center, Direction.EAST, Direction.Axis.X)) return true;
                     if (tryBuildAcross(center, Direction.SOUTH, Direction.Axis.Z)) return true;
                 }
