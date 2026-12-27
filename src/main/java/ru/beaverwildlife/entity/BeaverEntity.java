@@ -35,6 +35,8 @@ public class BeaverEntity extends Animal {
     private static final int LOG_STRIP_INTERVAL = 24;
 
     private int storedLogs;
+    // Wood species used for the next dam section; updated from the logs the beaver harvests.
+    private BlockState storedLogState = Blocks.OAK_LOG.defaultBlockState();
     private int chewTicks;
     private int stripTicks;
     private int buildCooldown;
@@ -186,6 +188,7 @@ public class BeaverEntity extends Animal {
                 BlockPos firstTrunkLog = targetTreeBase;
                 collectConnectedTreeLogs(firstTrunkLog);
                 if (level().destroyBlock(targetTreeBase, false, this)) {
+                    storedLogState = baseState;
                     storedLogs++;
                     strippingPos = firstTrunkLog.above();
                     stripTicks = 0;
@@ -244,7 +247,11 @@ public class BeaverEntity extends Animal {
             targetTreeBase = null;
             return;
         }
-        if (level().destroyBlock(current, false, this)) storedLogs++;
+        BlockState harvestedState = level().getBlockState(current);
+        if (level().destroyBlock(current, false, this)) {
+            storedLogState = harvestedState;
+            storedLogs++;
+        }
         strippingPos = current.above();
     }
 
@@ -283,7 +290,11 @@ public class BeaverEntity extends Animal {
                 }
             }
             if (!valid) continue;
-            BlockState log = Blocks.OAK_LOG.defaultBlockState().setValue(RotatedPillarBlock.AXIS, logAxis);
+            // Reuse the species actually harvested by this beaver (oak, spruce, birch,
+            // jungle, acacia, dark oak, mangrove, cherry, pale oak, and nether stems).
+            BlockState log = storedLogState.hasProperty(RotatedPillarBlock.AXIS)
+                    ? storedLogState.setValue(RotatedPillarBlock.AXIS, logAxis)
+                    : storedLogState;
             boolean placedAny = false;
             for (int i = 0; i < width; i++) {
                 if (level().setBlock(start.relative(direction, i), log, 3)) {
