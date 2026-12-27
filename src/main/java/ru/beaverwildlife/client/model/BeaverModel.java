@@ -38,8 +38,9 @@ public final class BeaverModel extends EntityModel<LivingEntityRenderState> {
         head.addOrReplaceChild("tooth_l",CubeListBuilder.create().texOffs(49,30).addBox(-1.05F,1.6F,-6.1F,1,2,0),PartPose.ZERO);
         head.addOrReplaceChild("tooth_r",CubeListBuilder.create().texOffs(54,30).addBox(0.05F,1.6F,-6.1F,1,2,0),PartPose.ZERO);
 
-        PartDefinition tail=root.addOrReplaceChild("tail",CubeListBuilder.create(),PartPose.offset(0,19.8F,4.3F));
-        tail.addOrReplaceChild("tail_paddle",CubeListBuilder.create().texOffs(42,0).addBox(-2.5F,-0.3F,-0.1F,5,1,9),PartPose.ZERO);
+        PartDefinition tail=root.addOrReplaceChild("tail",CubeListBuilder.create(),PartPose.offsetAndRotation(0,19.8F,4.3F,-8.0F*Mth.DEG_TO_RAD,0,0));
+        // Source Blockbench tail UV starts at (33, 0); (42, 0) sampled outside the paddle atlas.
+        tail.addOrReplaceChild("tail_paddle",CubeListBuilder.create().texOffs(33,0).addBox(-2.5F,-0.3F,-0.1F,5,1,9),PartPose.ZERO);
         PartDefinition armL=root.addOrReplaceChild("arm_l",CubeListBuilder.create(),PartPose.offset(-2.6F,19.8F,-3.2F));
         armL.addOrReplaceChild("arm_l_mesh",CubeListBuilder.create().texOffs(0,34).addBox(-1.1F,-0.3F,-1,2,4,2),PartPose.ZERO);
         PartDefinition armR=root.addOrReplaceChild("arm_r",CubeListBuilder.create(),PartPose.offset(2.6F,19.8F,-3.2F));
