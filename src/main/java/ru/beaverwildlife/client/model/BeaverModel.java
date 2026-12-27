@@ -57,6 +57,9 @@ public final class BeaverModel extends EntityModel<LivingEntityRenderState> {
         super.setupAnim(state);
         float scale=state.isBaby?0.48F:1.0F;
         root.xScale=scale; root.yScale=scale; root.zScale=scale;
+        // Scale the baby around the ground plane (Y=24 model pixels), not around
+        // the model origin; otherwise its feet are lifted off the terrain.
+        root.y=(1.0F-scale)*24.0F;
         head.xRot=state.xRot*Mth.DEG_TO_RAD;
         head.yRot=state.yRot*Mth.DEG_TO_RAD;
         float swing=Mth.cos(state.walkAnimationPos*0.6662F)*state.walkAnimationSpeed;
