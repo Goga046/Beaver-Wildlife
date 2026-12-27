@@ -5,6 +5,7 @@ import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.entity.AgeableMob;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.*;
@@ -13,22 +14,15 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.server.level.ServerLevel;
 import ru.beaverwildlife.BeaverWildlife;
 
-import java.util.EnumSet;
-import java.util.List;
-import java.util.Random;
-
 public class BeaverEntity extends Animal {
     private int damCooldown = 0;
     private int chewCooldown = 0;
-    private int tailSlapCooldown = 0;
 
     public BeaverEntity(EntityType<? extends Animal> type, Level level) { super(type, level); }
 
@@ -56,7 +50,7 @@ public class BeaverEntity extends Animal {
     @Override public boolean isFood(ItemStack stack) { return stack.is(ItemTags.LOGS); }
 
     @Override public AgeableMob getBreedOffspring(ServerLevel level, AgeableMob partner) {
-        return BeaverWildlife.BEAVER.create(level);
+        return BeaverWildlife.BEAVER.create(level, EntitySpawnReason.BREEDING);
     }
 
     @Override protected SoundEvent getAmbientSound() { return SoundEvents.RABBIT_AMBIENT; }
@@ -65,12 +59,10 @@ public class BeaverEntity extends Animal {
 
     @Override public void tick() {
         super.tick();
-        if (level().isClientSide || isBaby()) return;
+        if (level().isClientSide() || isBaby()) return;
         if (damCooldown > 0) damCooldown--;
         if (chewCooldown > 0) chewCooldown--;
-        if (tailSlapCooldown > 0) tailSlapCooldown--;
 
-        // Beaver gnaws nearby natural logs. It removes one log occasionally, without dropping wood.
         if (chewCooldown == 0 && random.nextInt(160) == 0) {
             BlockPos log = findNearbyLog(3);
             if (log != null && level().getBlockState(log).is(BlockTags.LOGS)) {
@@ -78,7 +70,6 @@ public class BeaverEntity extends Animal {
                 chewCooldown = 500;
             }
         }
-        // A small group gradually creates a short, natural-looking obstruction near flowing water.
         if (damCooldown == 0 && random.nextInt(100) == 0 && isNearRiver()) {
             buildDamStep();
             damCooldown = 900 + random.nextInt(900);
@@ -103,7 +94,6 @@ public class BeaverEntity extends Animal {
 
     private void buildDamStep() {
         BlockPos origin = blockPosition();
-        // Try the four cardinal directions; place only on water, so terrain is not overwritten.
         BlockPos[] candidates = {origin.north(), origin.south(), origin.east(), origin.west(),
                 origin.north(2), origin.south(2), origin.east(2), origin.west(2)};
         for (BlockPos pos : candidates) {
@@ -116,6 +106,5 @@ public class BeaverEntity extends Animal {
 
     @Override public void die(DamageSource source) {
         super.die(source);
-        // No item drops are defined; vanilla experience remains enabled.
     }
 }
