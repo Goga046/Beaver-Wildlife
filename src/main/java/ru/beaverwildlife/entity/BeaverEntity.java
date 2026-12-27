@@ -90,7 +90,7 @@ public class BeaverEntity extends Animal {
 
     public int getStoredLogs() { return storedLogs; }
 
-    @Override protected int getMaxAirSupply() { return 1200; }
+    @Override public int getMaxAirSupply() { return 1200; }
 
     @Override public void aiStep() {
         super.aiStep();
