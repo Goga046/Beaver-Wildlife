@@ -65,7 +65,7 @@ public class BeaverEntity extends Animal {
         // Beavers are strong swimmers; keep the land speed unchanged.
         var movement = getAttribute(Attributes.MOVEMENT_SPEED);
         if (movement != null) {
-            movement.setBaseValue(isInWaterOrBubble() ? 0.34 : 0.22);
+            movement.setBaseValue(isInWater() ? 0.34 : 0.22);
         }
     }
 
