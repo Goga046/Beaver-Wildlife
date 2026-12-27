@@ -6,7 +6,9 @@ import net.fabricmc.fabric.api.biome.v1.BiomeModifications;
 import net.fabricmc.fabric.api.biome.v1.BiomeSelectors;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.level.block.Block;
@@ -25,11 +27,13 @@ public final class BeaverWildlife implements ModInitializer {
             id("beaver_dam"), new Block(BlockBehaviour.Properties.ofFullCopy(Blocks.SPRUCE_PLANKS)));
     public static final Item BEAVER_DAM_ITEM = Registry.register(BuiltInRegistries.ITEM,
             id("beaver_dam"), new BlockItem(BEAVER_DAM, new Item.Properties()));
+    private static final ResourceKey<EntityType<?>> BEAVER_KEY =
+            ResourceKey.create(Registries.ENTITY_TYPE, id("beaver"));
     public static final EntityType<BeaverEntity> BEAVER = Registry.register(BuiltInRegistries.ENTITY_TYPE,
-            id("beaver"), EntityType.Builder.of(BeaverEntity::new, MobCategory.CREATURE)
-                    .sized(0.9F, 0.8F).clientTrackingRange(8).build("beaverwildlife:beaver"));
+            BEAVER_KEY, EntityType.Builder.of(BeaverEntity::new, MobCategory.CREATURE)
+                    .sized(0.9F, 0.8F).clientTrackingRange(8).build(BEAVER_KEY));
 
-    public static ResourceLocation id(String path) { return ResourceLocation.fromNamespaceAndPath(MOD_ID, path); }
+    public static Identifier id(String path) { return Identifier.fromNamespaceAndPath(MOD_ID, path); }
 
     @Override public void onInitialize() {
         FabricDefaultAttributeRegistry.register(BEAVER, BeaverEntity.createAttributes());
