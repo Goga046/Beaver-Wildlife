@@ -45,9 +45,10 @@ public class BeaverEntity extends Animal {
         goalSelector.addGoal(3, new TemptGoal(this, 1.1, stack -> stack.is(ItemTags.LOGS), false));
         goalSelector.addGoal(4, new FollowParentGoal(this, 1.15));
         goalSelector.addGoal(5, new FollowMobGoal(this, 1.0, 5.0F, 10.0F));
-        goalSelector.addGoal(6, new WaterAvoidingRandomStrollGoal(this, 0.9));
-        goalSelector.addGoal(7, new LookAtPlayerGoal(this, Player.class, 8.0F));
-        goalSelector.addGoal(8, new RandomLookAroundGoal(this));
+        goalSelector.addGoal(6, new RandomSwimmingGoal(this, 1.35, 40));
+        goalSelector.addGoal(7, new RandomStrollGoal(this, 0.9));
+        goalSelector.addGoal(8, new LookAtPlayerGoal(this, Player.class, 8.0F));
+        goalSelector.addGoal(9, new RandomLookAroundGoal(this));
         targetSelector.addGoal(1, new AvoidEntityGoal<>(this, Player.class, 8.0F, 1.2, 1.4));
     }
 
@@ -58,6 +59,15 @@ public class BeaverEntity extends Animal {
     }
 
     public int getStoredLogs() { return storedLogs; }
+
+    @Override public void aiStep() {
+        super.aiStep();
+        // Beavers are strong swimmers; keep the land speed unchanged.
+        var movement = getAttribute(Attributes.MOVEMENT_SPEED);
+        if (movement != null) {
+            movement.setBaseValue(isInWaterOrBubble() ? 0.34 : 0.22);
+        }
+    }
 
     @Override protected void readAdditionalSaveData(ValueInput input) {
         super.readAdditionalSaveData(input);
