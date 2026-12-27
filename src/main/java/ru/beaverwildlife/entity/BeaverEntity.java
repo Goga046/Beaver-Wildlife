@@ -13,7 +13,6 @@ import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
@@ -25,8 +24,15 @@ import ru.beaverwildlife.BeaverWildlife;
 
 public class BeaverEntity extends Animal {
     private static final int MAX_STORED_LOGS = 24;
-    private int storedLogs = 0;
-    private int gatherCooldown = 0;
+    private static final int CHEW_DURATION = 100;
+    private static final int LOG_STRIP_INTERVAL = 24;
+
+    private int storedLogs;
+    private int chewTicks;
+    private int stripTicks;
+    private int swimSpeedTicks;
+    private BlockPos targetTreeBase;
+    private BlockPos strippingPos;
 
     public BeaverEntity(EntityType<? extends Animal> type, Level level) { super(type, level); }
 
@@ -35,7 +41,7 @@ public class BeaverEntity extends Animal {
                 .add(Attributes.MAX_HEALTH, 16.0)
                 .add(Attributes.MOVEMENT_SPEED, 0.22)
                 .add(Attributes.STEP_HEIGHT, 1.0)
-                .add(Attributes.FOLLOW_RANGE, 20.0);
+                .add(Attributes.FOLLOW_RANGE, 24.0);
     }
 
     @Override protected void registerGoals() {
@@ -45,7 +51,7 @@ public class BeaverEntity extends Animal {
         goalSelector.addGoal(3, new TemptGoal(this, 1.1, stack -> stack.is(ItemTags.LOGS), false));
         goalSelector.addGoal(4, new FollowParentGoal(this, 1.15));
         goalSelector.addGoal(5, new FollowMobGoal(this, 1.0, 5.0F, 10.0F));
-        goalSelector.addGoal(6, new RandomSwimmingGoal(this, 1.35, 40));
+        goalSelector.addGoal(6, new RandomSwimmingGoal(this, 1.5, 30));
         goalSelector.addGoal(7, new RandomStrollGoal(this, 0.9));
         goalSelector.addGoal(8, new LookAtPlayerGoal(this, Player.class, 8.0F));
         goalSelector.addGoal(9, new RandomLookAroundGoal(this));
@@ -62,21 +68,36 @@ public class BeaverEntity extends Animal {
 
     @Override public void aiStep() {
         super.aiStep();
-        // Beavers are strong swimmers; keep the land speed unchanged.
         var movement = getAttribute(Attributes.MOVEMENT_SPEED);
-        if (movement != null) {
-            movement.setBaseValue(isInWater() ? 0.34 : 0.22);
-        }
+        if (movement != null) movement.setBaseValue(isInWater() ? 0.50 : 0.22);
     }
 
     @Override protected void readAdditionalSaveData(ValueInput input) {
         super.readAdditionalSaveData(input);
         storedLogs = Math.max(0, Math.min(MAX_STORED_LOGS, input.getIntOr("StoredLogs", 0)));
+        chewTicks = Math.max(0, input.getIntOr("ChewTicks", 0));
+        stripTicks = Math.max(0, input.getIntOr("StripTicks", 0));
+        targetTreeBase = input.getInt("TreeX").isPresent()
+                ? new BlockPos(input.getIntOr("TreeX", 0), input.getIntOr("TreeY", 0), input.getIntOr("TreeZ", 0)) : null;
+        strippingPos = input.getInt("StripX").isPresent()
+                ? new BlockPos(input.getIntOr("StripX", 0), input.getIntOr("StripY", 0), input.getIntOr("StripZ", 0)) : null;
     }
 
     @Override protected void addAdditionalSaveData(ValueOutput output) {
         super.addAdditionalSaveData(output);
         output.putInt("StoredLogs", storedLogs);
+        output.putInt("ChewTicks", chewTicks);
+        output.putInt("StripTicks", stripTicks);
+        if (targetTreeBase != null) {
+            output.putInt("TreeX", targetTreeBase.getX());
+            output.putInt("TreeY", targetTreeBase.getY());
+            output.putInt("TreeZ", targetTreeBase.getZ());
+        }
+        if (strippingPos != null) {
+            output.putInt("StripX", strippingPos.getX());
+            output.putInt("StripY", strippingPos.getY());
+            output.putInt("StripZ", strippingPos.getZ());
+        }
     }
 
     @Override protected SoundEvent getAmbientSound() { return SoundEvents.RABBIT_AMBIENT; }
@@ -86,41 +107,97 @@ public class BeaverEntity extends Animal {
     @Override public void tick() {
         super.tick();
         if (level().isClientSide() || isBaby()) return;
-        if (gatherCooldown > 0) gatherCooldown--;
 
-        // A beaver only gathers wood when it has room in its own persistent stock.
-        if (storedLogs < MAX_STORED_LOGS && gatherCooldown == 0 && random.nextInt(80) == 0) {
-            BlockPos treeLog = findNearbyTreeLog(8);
-            if (treeLog != null && level().getBlockState(treeLog).is(BlockTags.LOGS)) {
-                // Do not create item drops: the harvested log is transferred into the beaver's stock.
-                if (level().destroyBlock(treeLog, false, this)) {
+        if (storedLogs >= MAX_STORED_LOGS) {
+            clearHarvestTarget();
+            return;
+        }
+
+        if (targetTreeBase == null) {
+            if (random.nextInt(40) == 0) targetTreeBase = findNearbyTreeBase(10);
+            if (targetTreeBase == null) return;
+        }
+
+        if (strippingPos != null) {
+            stripFelledTrunk();
+            return;
+        }
+
+        BlockState baseState = level().getBlockState(targetTreeBase);
+        if (!baseState.is(BlockTags.LOGS) || !isTreeBase(targetTreeBase)) {
+            clearHarvestTarget();
+            return;
+        }
+
+        double distance = distanceToSqr(
+                targetTreeBase.getX() + 0.5, targetTreeBase.getY() + 0.5, targetTreeBase.getZ() + 0.5);
+        if (distance > 4.0) {
+            getNavigation().moveTo(targetTreeBase.getX() + 0.5, targetTreeBase.getY(), targetTreeBase.getZ() + 0.5, 1.0);
+            chewTicks = 0;
+            return;
+        }
+
+        getNavigation().stop();
+        getLookControl().setLookAt(targetTreeBase.getX() + 0.5, targetTreeBase.getY() + 0.5, targetTreeBase.getZ() + 0.5);
+        chewTicks++;
+        level().destroyBlockProgress(getId(), targetTreeBase, Math.min(9, chewTicks * 10 / CHEW_DURATION));
+
+        if (chewTicks >= CHEW_DURATION) {
+            level().destroyBlockProgress(getId(), targetTreeBase, -1);
+            if (level().getBlockState(targetTreeBase).is(BlockTags.LOGS)) {
+                BlockPos firstTrunkLog = targetTreeBase;
+                if (level().destroyBlock(targetTreeBase, false, this)) {
                     storedLogs++;
-                    gatherCooldown = 240;
-                }
-            }
+                    strippingPos = firstTrunkLog.above();
+                    stripTicks = 0;
+                    chewTicks = 0;
+                } else clearHarvestTarget();
+            } else clearHarvestTarget();
         }
     }
 
-    private BlockPos findNearbyTreeLog(int radius) {
+    private void stripFelledTrunk() {
+        if (storedLogs >= MAX_STORED_LOGS) { strippingPos = null; targetTreeBase = null; return; }
+        if (stripTicks++ < LOG_STRIP_INTERVAL) return;
+        stripTicks = 0;
+        if (strippingPos == null || !level().getBlockState(strippingPos).is(BlockTags.LOGS)) {
+            strippingPos = null;
+            targetTreeBase = null;
+            return;
+        }
+        BlockPos current = strippingPos;
+        if (level().destroyBlock(current, false, this)) storedLogs++;
+        strippingPos = current.above();
+    }
+
+    private BlockPos findNearbyTreeBase(int radius) {
         BlockPos origin = blockPosition();
         for (BlockPos pos : BlockPos.betweenClosed(
-                origin.offset(-radius, -2, -radius), origin.offset(radius, 5, radius))) {
-            BlockState state = level().getBlockState(pos);
-            if (!state.is(BlockTags.LOGS)) continue;
-            // Only consider logs with nearby leaf blocks: isolated player-placed logs and log piles
-            // are not treated as trees. This is a conservative vanilla-world heuristic.
-            boolean hasLeaves = false;
-            for (BlockPos leafPos : BlockPos.betweenClosed(
-                    pos.offset(-3, -3, -3), pos.offset(3, 3, 3))) {
-                if (level().getBlockState(leafPos).is(BlockTags.LEAVES)) {
-                    hasLeaves = true;
-                    break;
-                }
-            }
-            if (hasLeaves && !level().getBlockState(pos.above()).is(BlockTags.LOGS)) {
-                return pos.immutable();
-            }
+                origin.offset(-radius, -2, -radius), origin.offset(radius, 3, radius))) {
+            if (isTreeBase(pos)) return pos.immutable();
         }
         return null;
+    }
+
+    private boolean isTreeBase(BlockPos pos) {
+        if (!level().getBlockState(pos).is(BlockTags.LOGS)) return false;
+        if (level().getBlockState(pos.below()).is(BlockTags.LOGS)) return false;
+        boolean hasLeaves = false;
+        for (BlockPos leafPos : BlockPos.betweenClosed(pos.offset(-4, 1, -4), pos.offset(4, 7, 4))) {
+            if (level().getBlockState(leafPos).is(BlockTags.LEAVES)) {
+                hasLeaves = true;
+                break;
+            }
+        }
+        return hasLeaves;
+    }
+
+    private void clearHarvestTarget() {
+        if (targetTreeBase != null) level().destroyBlockProgress(getId(), targetTreeBase, -1);
+        targetTreeBase = null;
+        strippingPos = null;
+        chewTicks = 0;
+        stripTicks = 0;
+        getNavigation().stop();
     }
 }
