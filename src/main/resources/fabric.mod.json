@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "beaverwildlife",
+  "version": "${version}",
+  "name": "Beaver Wildlife",
+  "description": "Adds beavers, family groups, wood feeding and naturally growing river dams.",
+  "authors": ["Beaver Wildlife Team"],
+  "license": "MIT",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["ru.beaverwildlife.BeaverWildlife"],
+    "client": ["ru.beaverwildlife.client.BeaverWildlifeClient"]
+  },
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "minecraft": "~26.4",
+    "java": ">=25",
+    "fabric-api": ">=0.170.1"
+  }
+}
