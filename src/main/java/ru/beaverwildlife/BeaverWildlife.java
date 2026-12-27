@@ -39,7 +39,7 @@ public final class BeaverWildlife implements ModInitializer {
             ResourceKey.create(Registries.ENTITY_TYPE, id("beaver"));
     public static final EntityType<BeaverEntity> BEAVER = Registry.register(BuiltInRegistries.ENTITY_TYPE,
             BEAVER_KEY, EntityType.Builder.of(BeaverEntity::new, MobCategory.CREATURE)
-                    .sized(0.9F, 0.8F).clientTrackingRange(8).build(BEAVER_KEY));
+                    .sized(0.75F, 0.8F).clientTrackingRange(8).build(BEAVER_KEY));
 
     public static Identifier id(String path) {
         return Identifier.fromNamespaceAndPath(MOD_ID, path);
