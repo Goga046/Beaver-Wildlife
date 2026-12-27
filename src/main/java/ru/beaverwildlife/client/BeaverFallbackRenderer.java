@@ -1,28 +1,30 @@
 package ru.beaverwildlife.client;
 
-import net.minecraft.client.model.animal.pig.PigModel;
-import net.minecraft.client.model.geom.ModelLayers;
+import net.minecraft.client.model.geom.ModelLayerLocation;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.MobRenderer;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.resources.Identifier;
+import ru.beaverwildlife.BeaverWildlife;
+import ru.beaverwildlife.client.model.BeaverModel;
 import ru.beaverwildlife.entity.BeaverEntity;
 
-/**
- * Temporary quadruped placeholder. A dedicated beaver model and texture will replace this.
- */
-public final class BeaverFallbackRenderer extends MobRenderer<BeaverEntity, LivingEntityRenderState, PigModel> {
-    private static final Identifier TEXTURE = Identifier.withDefaultNamespace("textures/entity/pig/pig.png");
+public final class BeaverFallbackRenderer extends MobRenderer<BeaverEntity, LivingEntityRenderState, BeaverModel> {
+    public static final ModelLayerLocation LAYER =
+            new ModelLayerLocation(BeaverWildlife.id("beaver"), "main");
+    private static final Identifier TEXTURE = BeaverWildlife.id("textures/entity/beaver.png");
 
     public BeaverFallbackRenderer(EntityRendererProvider.Context context) {
-        super(context, new PigModel(context.bakeLayer(ModelLayers.PIG)), 0.45F);
+        super(context, new BeaverModel(context.bakeLayer(LAYER)), 0.45F);
     }
 
-    @Override public LivingEntityRenderState createRenderState() {
+    @Override
+    public LivingEntityRenderState createRenderState() {
         return new LivingEntityRenderState();
     }
 
-    @Override public Identifier getTextureLocation(LivingEntityRenderState state) {
+    @Override
+    public Identifier getTextureLocation(LivingEntityRenderState state) {
         return TEXTURE;
     }
 }
