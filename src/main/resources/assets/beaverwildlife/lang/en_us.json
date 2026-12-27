@@ -1,5 +1,3 @@
 {
-  "entity.beaverwildlife.beaver": "Beaver",
-  "block.beaverwildlife.beaver_dam": "Beaver Dam",
-  "item.beaverwildlife.beaver_dam": "Beaver Dam"
+  "entity.beaverwildlife.beaver": "Beaver"
 }
