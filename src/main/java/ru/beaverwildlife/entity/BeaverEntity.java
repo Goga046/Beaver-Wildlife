@@ -14,6 +14,9 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.block.RotatedPillarBlock;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.damagesource.DamageSource;
@@ -30,7 +33,7 @@ public class BeaverEntity extends Animal {
     private int storedLogs;
     private int chewTicks;
     private int stripTicks;
-    private int swimSpeedTicks;
+    private int buildCooldown;
     private BlockPos targetTreeBase;
     private BlockPos strippingPos;
 
@@ -77,6 +80,7 @@ public class BeaverEntity extends Animal {
         storedLogs = Math.max(0, Math.min(MAX_STORED_LOGS, input.getIntOr("StoredLogs", 0)));
         chewTicks = Math.max(0, input.getIntOr("ChewTicks", 0));
         stripTicks = Math.max(0, input.getIntOr("StripTicks", 0));
+        buildCooldown = Math.max(0, input.getIntOr("BuildCooldown", 0));
         targetTreeBase = input.getInt("TreeX").isPresent()
                 ? new BlockPos(input.getIntOr("TreeX", 0), input.getIntOr("TreeY", 0), input.getIntOr("TreeZ", 0)) : null;
         strippingPos = input.getInt("StripX").isPresent()
@@ -88,6 +92,7 @@ public class BeaverEntity extends Animal {
         output.putInt("StoredLogs", storedLogs);
         output.putInt("ChewTicks", chewTicks);
         output.putInt("StripTicks", stripTicks);
+        output.putInt("BuildCooldown", buildCooldown);
         if (targetTreeBase != null) {
             output.putInt("TreeX", targetTreeBase.getX());
             output.putInt("TreeY", targetTreeBase.getY());
@@ -168,6 +173,55 @@ public class BeaverEntity extends Animal {
         BlockPos current = strippingPos;
         if (level().destroyBlock(current, false, this)) storedLogs++;
         strippingPos = current.above();
+    }
+
+    /**
+     * Adds one real log to a narrow, natural water channel. A crossing is only
+     * accepted when both ends are solid banks and every cell between them is water.
+     * This is deliberately conservative: it will not replace terrain or player blocks.
+     */
+    private boolean tryBuildDamSection() {
+        BlockPos origin = blockPosition();
+        for (int dy = -1; dy <= 1; dy++) {
+            for (int radius = 0; radius <= 7; radius++) {
+                for (int side = -1; side <= 1; side += 2) {
+                    BlockPos center = origin.offset(0, dy, side * radius);
+                    if (tryBuildAcross(center, Direction.EAST, Direction.Axis.X)) return true;
+                    if (tryBuildAcross(center, Direction.SOUTH, Direction.Axis.Z)) return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private boolean tryBuildAcross(BlockPos center, Direction direction, Direction.Axis logAxis) {
+        for (int width = 3; width <= 7; width++) {
+            BlockPos start = center.relative(direction, -width / 2);
+            BlockPos end = start.relative(direction, width - 1);
+            if (!isBank(end.relative(direction)) || !isBank(start.relative(direction.getOpposite()))) continue;
+            boolean valid = true;
+            BlockPos candidate = null;
+            for (int i = 0; i < width; i++) {
+                BlockPos pos = start.relative(direction, i);
+                if (!level().getFluidState(pos).is(net.minecraft.tags.FluidTags.WATER)) {
+                    valid = false;
+                    break;
+                }
+                if (candidate == null) candidate = pos;
+            }
+            if (!valid || candidate == null) continue;
+            BlockState log = Blocks.OAK_LOG.defaultBlockState().setValue(RotatedPillarBlock.AXIS, logAxis);
+            if (level().setBlock(candidate, log, 3)) {
+                storedLogs--;
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean isBank(BlockPos pos) {
+        BlockState state = level().getBlockState(pos);
+        return state.isSolid() && !state.is(BlockTags.LOGS) && !state.is(BlockTags.LEAVES);
     }
 
     private BlockPos findNearbyTreeBase(int radius) {
