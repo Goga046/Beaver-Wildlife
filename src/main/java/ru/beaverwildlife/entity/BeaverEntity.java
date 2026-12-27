@@ -266,15 +266,18 @@ public class BeaverEntity extends Animal {
             for (int dx = -7; dx <= 7; dx++) {
                 for (int dz = -7; dz <= 7; dz++) {
                     BlockPos center = origin.offset(dx, dy, dz);
-                    if (tryBuildAcross(center, Direction.EAST, Direction.Axis.X)) return true;
-                    if (tryBuildAcross(center, Direction.SOUTH, Direction.Axis.Z)) return true;
+                    if (tryBuildAcross(center, Direction.EAST, Direction.Axis.X, Direction.NORTH)) return true;
+                    if (tryBuildAcross(center, Direction.SOUTH, Direction.Axis.Z, Direction.WEST)) return true;
                 }
             }
         }
         return false;
     }
 
-    private boolean tryBuildAcross(BlockPos center, Direction direction, Direction.Axis logAxis) {
+    private boolean tryBuildAcross(BlockPos center, Direction direction, Direction.Axis logAxis,
+                                   Direction riverFlow) {
+        // Beaver dams belong in river channels, not ponds, lakes, or the sea.
+        if (!isRiverBiome(center) || !hasRiverChannel(center, riverFlow)) return false;
         for (int width = 3; width <= 7; width++) {
             BlockPos start = center.relative(direction, -width / 2);
             BlockPos end = start.relative(direction, width - 1);
@@ -284,6 +287,7 @@ public class BeaverEntity extends Animal {
             for (int i = 0; i < width; i++) {
                 BlockPos pos = start.relative(direction, i);
                 if (!level().getFluidState(pos).is(net.minecraft.tags.FluidTags.WATER)
+                        || !isRiverBiome(pos)
                         || !level().getBlockState(pos.above()).isAir()) {
                     valid = false;
                     break;
@@ -305,6 +309,28 @@ public class BeaverEntity extends Animal {
             if (placedAny) return true;
         }
         return false;
+    }
+
+    private boolean isRiverBiome(BlockPos pos) {
+        return level().getBiome(pos).unwrapKey()
+                .map(key -> key.location().getPath().contains("river"))
+                .orElse(false);
+    }
+
+    /**
+     * Confirms that water continues along the river beyond the proposed crossing.
+     * This rejects isolated pools and most lake/shoreline locations even if their
+     * shape happens to resemble a narrow channel.
+     */
+    private boolean hasRiverChannel(BlockPos center, Direction flow) {
+        for (int sign : new int[]{-1, 1}) {
+            for (int distance = 1; distance <= 4; distance++) {
+                BlockPos sample = center.relative(sign < 0 ? flow.getOpposite() : flow, distance);
+                if (!level().getFluidState(sample).is(net.minecraft.tags.FluidTags.WATER)
+                        || !isRiverBiome(sample)) return false;
+            }
+        }
+        return true;
     }
 
     private boolean isBank(BlockPos pos) {
