@@ -10,11 +10,9 @@ dependencies {
     implementation "net.fabricmc:fabric-loader:${project.loader_version}"
     implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
 }
-def generatedBeaverResources = layout.buildDirectory.dir('generated/resources/beaver')
-sourceSets.main.resources.srcDir(generatedBeaverResources)
 tasks.register('decodeBeaverTexture') {
     def encodedFile = file('src/main/resources/assets/beaverwildlife/textures/entity/beaver.png.base64')
-    def outputFile = generatedBeaverResources.get().file('assets/beaverwildlife/textures/entity/beaver.png').asFile
+    def outputFile = file('src/main/resources/assets/beaverwildlife/textures/entity/beaver.png')
     inputs.file(encodedFile)
     outputs.file(outputFile)
     doLast {
