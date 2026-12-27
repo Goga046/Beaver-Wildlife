@@ -13,6 +13,7 @@ import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.core.Direction;
@@ -36,6 +37,7 @@ public class BeaverEntity extends Animal {
     private int buildCooldown;
     private BlockPos targetTreeBase;
     private BlockPos strippingPos;
+    private int approachRetryTicks;
 
     public BeaverEntity(EntityType<? extends Animal> type, Level level) { super(type, level); }
 
@@ -62,6 +64,18 @@ public class BeaverEntity extends Animal {
     }
 
     @Override public boolean isFood(ItemStack stack) { return stack.is(ItemTags.LOGS); }
+
+    @Override
+    public boolean checkSpawnRules(ServerLevelAccessor level, EntitySpawnReason spawnReason) {
+        BlockPos feet = blockPosition();
+        if (level.getFluidState(feet).is(net.minecraft.tags.FluidTags.WATER)
+                || !level.getBlockState(feet.below()).isSolid()) return false;
+        for (BlockPos pos : BlockPos.betweenClosed(
+                feet.offset(-8, -2, -8), feet.offset(8, 2, 8))) {
+            if (level.getFluidState(pos).is(net.minecraft.tags.FluidTags.WATER)) return true;
+        }
+        return false;
+    }
 
     @Override public AgeableMob getBreedOffspring(ServerLevel level, AgeableMob partner) {
         return BeaverWildlife.BEAVER.create(level, EntitySpawnReason.BREEDING);
@@ -137,8 +151,16 @@ public class BeaverEntity extends Animal {
         double distance = distanceToSqr(
                 targetTreeBase.getX() + 0.5, targetTreeBase.getY() + 0.5, targetTreeBase.getZ() + 0.5);
         if (distance > 4.0) {
-            getNavigation().moveTo(targetTreeBase.getX() + 0.5, targetTreeBase.getY(), targetTreeBase.getZ() + 0.5, 1.0);
             chewTicks = 0;
+            if (getNavigation().isDone() && approachRetryTicks-- <= 0) {
+                BlockPos approach = findApproachPosition(targetTreeBase);
+                if (approach != null) {
+                    getNavigation().moveTo(approach.getX() + 0.5, approach.getY(), approach.getZ() + 0.5, 1.15);
+                    approachRetryTicks = 20;
+                } else {
+                    clearHarvestTarget();
+                }
+            }
             return;
         }
 
@@ -240,14 +262,27 @@ public class BeaverEntity extends Animal {
     private boolean isTreeBase(BlockPos pos) {
         if (!level().getBlockState(pos).is(BlockTags.LOGS)) return false;
         if (level().getBlockState(pos.below()).is(BlockTags.LOGS)) return false;
-        boolean hasLeaves = false;
-        for (BlockPos leafPos : BlockPos.betweenClosed(pos.offset(-4, 1, -4), pos.offset(4, 7, 4))) {
-            if (level().getBlockState(leafPos).is(BlockTags.LEAVES)) {
-                hasLeaves = true;
-                break;
+        for (BlockPos leafPos : BlockPos.betweenClosed(
+                pos.offset(-3, -1, -3), pos.offset(3, 4, 3))) {
+            if (level().getBlockState(leafPos).is(BlockTags.LEAVES)) return true;
+        }
+        return false;
+    }
+
+    private BlockPos findApproachPosition(BlockPos logPos) {
+        BlockPos best = null;
+        double bestDistance = Double.MAX_VALUE;
+        for (Direction direction : Direction.Plane.HORIZONTAL) {
+            BlockPos candidate = logPos.relative(direction);
+            if (!level().getBlockState(candidate).isAir()
+                    || !level().getBlockState(candidate.below()).isSolid()) continue;
+            double distance = distanceToSqr(candidate.getX() + 0.5, candidate.getY(), candidate.getZ() + 0.5);
+            if (distance < bestDistance) {
+                bestDistance = distance;
+                best = candidate;
             }
         }
-        return hasLeaves;
+        return best;
     }
 
     private void clearHarvestTarget() {
@@ -256,6 +291,7 @@ public class BeaverEntity extends Animal {
         strippingPos = null;
         chewTicks = 0;
         stripTicks = 0;
+        approachRetryTicks = 0;
         getNavigation().stop();
     }
 }
