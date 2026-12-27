@@ -54,14 +54,13 @@ public final class BeaverModel extends EntityModel<LivingEntityRenderState> {
                 CubeListBuilder.create().texOffs(40, 0).addBox(-1.0F, -1.0F, -1.0F, 2.0F, 2.0F, 2.0F, none),
                 PartPose.offset(-2.7F, -3.0F, 0.0F));
 
-        // Both eyes are on the FRONT plane of the head, mirrored left/right.
-        // This keeps them visible together when the beaver looks toward the camera.
+        // One eye on each lateral side of the head, mirrored across the centerline.
         head.addOrReplaceChild("left_eye",
                 CubeListBuilder.create().texOffs(52, 0).addBox(-0.5F, -0.5F, -0.25F, 1.0F, 1.0F, 0.5F, none),
-                PartPose.offset(2.0F, -0.5F, -5.05F));
+                PartPose.offset(3.55F, -0.5F, -2.0F));
         head.addOrReplaceChild("right_eye",
                 CubeListBuilder.create().texOffs(52, 0).addBox(-0.5F, -0.5F, -0.25F, 1.0F, 1.0F, 0.5F, none),
-                PartPose.offset(-2.0F, -0.5F, -5.05F));
+                PartPose.offset(-3.55F, -0.5F, -2.0F));
 
         // Broad, flattened paddle tail extending behind the body.
         root.addOrReplaceChild("tail",
