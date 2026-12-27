@@ -38,7 +38,7 @@ public final class BeaverWildlife implements ModInitializer {
     @Override
     public void onInitialize() {
         FabricDefaultAttributeRegistry.register(BEAVER, BeaverEntity.createAttributes());
-        BiomeModifications.addSpawn(BiomeSelectors.foundInOverworld(), MobCategory.CREATURE, BEAVER, 8, 1, 3);
+        BiomeModifications.addSpawn(BiomeSelectors.foundInOverworld(), MobCategory.CREATURE, BEAVER, 16, 2, 5);
         LOGGER.info("Beaver Wildlife 1.0.0 initialized");
     }
 }
