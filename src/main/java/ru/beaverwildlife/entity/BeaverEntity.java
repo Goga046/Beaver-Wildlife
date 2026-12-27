@@ -2,6 +2,7 @@ package ru.beaverwildlife.entity;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.tags.BlockTags;
+import net.minecraft.tags.BiomeTags;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.entity.AgeableMob;
 import net.minecraft.world.entity.EntityType;
@@ -312,9 +313,9 @@ public class BeaverEntity extends Animal {
     }
 
     private boolean isRiverBiome(BlockPos pos) {
-        return level().getBiome(pos).unwrapKey()
-                .map(key -> key.location().getPath().contains("river"))
-                .orElse(false);
+        // Use the vanilla river biome tag; avoids relying on ResourceKey internals
+        // and also supports frozen rivers and datapack-defined river biomes.
+        return level().getBiome(pos).is(BiomeTags.IS_RIVER);
     }
 
     /**
