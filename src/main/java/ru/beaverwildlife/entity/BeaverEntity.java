@@ -25,6 +25,9 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import ru.beaverwildlife.BeaverWildlife;
+import java.util.ArrayDeque;
+import java.util.HashSet;
+import java.util.Set;
 
 public class BeaverEntity extends Animal {
     private static final int MAX_STORED_LOGS = 24;
@@ -38,6 +41,7 @@ public class BeaverEntity extends Animal {
     private BlockPos targetTreeBase;
     private BlockPos strippingPos;
     private int approachRetryTicks;
+    private final ArrayDeque<BlockPos> branchLogs = new ArrayDeque<>();
 
     public BeaverEntity(EntityType<? extends Animal> type, Level level) { super(type, level); }
 
@@ -125,6 +129,15 @@ public class BeaverEntity extends Animal {
         super.tick();
         if (level().isClientSide() || isBaby()) return;
 
+        if (buildCooldown > 0) buildCooldown--;
+        if (storedLogs >= 5 && buildCooldown == 0) {
+            if (tryBuildDamSection()) {
+                buildCooldown = 200;
+                return;
+            }
+            buildCooldown = 100;
+        }
+
         if (storedLogs >= MAX_STORED_LOGS) {
             clearHarvestTarget();
             return;
@@ -171,6 +184,7 @@ public class BeaverEntity extends Animal {
             level().destroyBlockProgress(getId(), targetTreeBase, -1);
             if (level().getBlockState(targetTreeBase).is(BlockTags.LOGS)) {
                 BlockPos firstTrunkLog = targetTreeBase;
+                collectConnectedTreeLogs(firstTrunkLog);
                 if (level().destroyBlock(targetTreeBase, false, this)) {
                     storedLogs++;
                     strippingPos = firstTrunkLog.above();
@@ -181,16 +195,55 @@ public class BeaverEntity extends Animal {
         }
     }
 
+    private void collectConnectedTreeLogs(BlockPos base) {
+        branchLogs.clear();
+        ArrayDeque<BlockPos> pending = new ArrayDeque<>();
+        Set<BlockPos> visited = new HashSet<>();
+        pending.add(base);
+        visited.add(base.immutable());
+        while (!pending.isEmpty() && branchLogs.size() < 96) {
+            BlockPos current = pending.removeFirst();
+            for (int dx = -1; dx <= 1; dx++) {
+                for (int dy = -1; dy <= 1; dy++) {
+                    for (int dz = -1; dz <= 1; dz++) {
+                        if (dx == 0 && dy == 0 && dz == 0) continue;
+                        BlockPos next = current.offset(dx, dy, dz);
+                        if (Math.abs(next.getX() - base.getX()) > 8
+                                || Math.abs(next.getZ() - base.getZ()) > 8
+                                || next.getY() < base.getY() - 1
+                                || next.getY() > base.getY() + 16
+                                || !visited.add(next.immutable())) continue;
+                        if (!level().getBlockState(next).is(BlockTags.LOGS)) continue;
+                        branchLogs.addLast(next.immutable());
+                        pending.addLast(next.immutable());
+                    }
+                }
+            }
+        }
+    }
+
     private void stripFelledTrunk() {
-        if (storedLogs >= MAX_STORED_LOGS) { strippingPos = null; targetTreeBase = null; return; }
-        if (stripTicks++ < LOG_STRIP_INTERVAL) return;
-        stripTicks = 0;
-        if (strippingPos == null || !level().getBlockState(strippingPos).is(BlockTags.LOGS)) {
+        if (storedLogs >= MAX_STORED_LOGS) {
+            branchLogs.clear();
             strippingPos = null;
             targetTreeBase = null;
             return;
         }
-        BlockPos current = strippingPos;
+        if (stripTicks++ < LOG_STRIP_INTERVAL) return;
+        stripTicks = 0;
+        BlockPos current = null;
+        while (!branchLogs.isEmpty() && current == null) {
+            BlockPos candidate = branchLogs.removeFirst();
+            if (level().getBlockState(candidate).is(BlockTags.LOGS)) current = candidate;
+        }
+        if (current == null && strippingPos != null
+                && level().getBlockState(strippingPos).is(BlockTags.LOGS)) current = strippingPos;
+        if (current == null) {
+            branchLogs.clear();
+            strippingPos = null;
+            targetTreeBase = null;
+            return;
+        }
         if (level().destroyBlock(current, false, this)) storedLogs++;
         strippingPos = current.above();
     }
@@ -287,6 +340,7 @@ public class BeaverEntity extends Animal {
         if (targetTreeBase != null) level().destroyBlockProgress(getId(), targetTreeBase, -1);
         targetTreeBase = null;
         strippingPos = null;
+        branchLogs.clear();
         chewTicks = 0;
         stripTicks = 0;
         approachRetryTicks = 0;
