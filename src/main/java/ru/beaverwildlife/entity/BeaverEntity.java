@@ -45,6 +45,7 @@ public class BeaverEntity extends Animal {
     private BlockPos strippingPos;
     private int approachRetryTicks;
     private int targetSearchCooldown;
+    private int diveCooldown;
     private final ArrayDeque<BlockPos> branchLogs = new ArrayDeque<>();
 
     public BeaverEntity(EntityType<? extends Animal> type, Level level) { super(type, level); }
@@ -89,10 +90,25 @@ public class BeaverEntity extends Animal {
 
     public int getStoredLogs() { return storedLogs; }
 
+    @Override protected int getMaxAirSupply() { return 1200; }
+
     @Override public void aiStep() {
         super.aiStep();
         var movement = getAttribute(Attributes.MOVEMENT_SPEED);
         if (movement != null) movement.setBaseValue(isInWater() ? 0.50 : 0.22);
+        // Periodically dive below the surface to explore deeper river channels.
+        if (!level().isClientSide() && !isBaby()) {
+            if (diveCooldown > 0) diveCooldown--;
+            if (isInWater() && isUnderWater() && diveCooldown <= 0) {
+                diveCooldown = 100 + random.nextInt(160);
+                BlockPos below = blockPosition().below(1 + random.nextInt(3));
+                if (level().getFluidState(below).is(net.minecraft.tags.FluidTags.WATER)) {
+                    getNavigation().moveTo(below.getX() + 0.5, below.getY(), below.getZ() + 0.5, 1.0);
+                }
+            } else if (!isInWater() && diveCooldown <= 0) {
+                diveCooldown = 80;
+            }
+        }
     }
 
     @Override protected void readAdditionalSaveData(ValueInput input) {
@@ -213,7 +229,7 @@ public class BeaverEntity extends Animal {
         while (!pending.isEmpty() && branchLogs.size() < 96) {
             BlockPos current = pending.removeFirst();
             for (int dx = -1; dx <= 1; dx++) {
-                for (int dy = -1; dy <= 1; dy++) {
+                for (int dy = -4; dy <= 2; dy++) {
                     for (int dz = -1; dz <= 1; dz++) {
                         if (dx == 0 && dy == 0 && dz == 0) continue;
                         BlockPos next = current.offset(dx, dy, dz);
@@ -269,8 +285,8 @@ public class BeaverEntity extends Animal {
     private boolean tryBuildDamSection() {
         BlockPos origin = blockPosition();
         for (int dy = -1; dy <= 1; dy++) {
-            for (int dx = -7; dx <= 7; dx++) {
-                for (int dz = -7; dz <= 7; dz++) {
+            for (int dx = -12; dx <= 12; dx++) {
+                for (int dz = -12; dz <= 12; dz++) {
                     BlockPos center = origin.offset(dx, dy, dz);
                     if (tryBuildAcross(center, Direction.EAST, Direction.Axis.X, Direction.NORTH)) return true;
                     if (tryBuildAcross(center, Direction.SOUTH, Direction.Axis.Z, Direction.WEST)) return true;
