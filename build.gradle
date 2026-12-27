@@ -10,21 +10,36 @@ dependencies {
     implementation "net.fabricmc:fabric-loader:${project.loader_version}"
     implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
 }
+
+def generatedBeaverResources = layout.buildDirectory.dir('generated/beaver-resources')
+
+sourceSets {
+    main {
+        resources.srcDir(generatedBeaverResources)
+    }
+}
+
 tasks.register('decodeBeaverTexture') {
-    def encodedFile = file('src/main/resources/assets/beaverwildlife/textures/entity/beaver.png.base64')
-    def outputFile = file('src/main/resources/assets/beaverwildlife/textures/entity/beaver.png')
+    def encodedFile = layout.projectDirectory.file('src/main/resources/assets/beaverwildlife/textures/entity/beaver.png.base64')
+    def outputFile = generatedBeaverResources.map { it.file('assets/beaverwildlife/textures/entity/beaver.png') }
     inputs.file(encodedFile)
     outputs.file(outputFile)
     doLast {
-        outputFile.parentFile.mkdirs()
-        outputFile.bytes = java.util.Base64.decoder.decode(encodedFile.getText('UTF-8').trim())
+        def destination = outputFile.get().asFile
+        destination.parentFile.mkdirs()
+        destination.bytes = java.util.Base64.decoder.decode(encodedFile.asFile.getText('UTF-8').trim())
     }
 }
+
 processResources {
     dependsOn tasks.named('decodeBeaverTexture')
     inputs.property 'version', project.version
     filesMatching('fabric.mod.json') { expand 'version': project.version }
 }
+tasks.named('sourcesJar') {
+    dependsOn tasks.named('decodeBeaverTexture')
+}
+
 java {
     toolchain { languageVersion = JavaLanguageVersion.of(25) }
     withSourcesJar()
