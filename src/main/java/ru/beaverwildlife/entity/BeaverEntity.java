@@ -199,22 +199,26 @@ public class BeaverEntity extends Animal {
             BlockPos start = center.relative(direction, -width / 2);
             BlockPos end = start.relative(direction, width - 1);
             if (!isBank(end.relative(direction)) || !isBank(start.relative(direction.getOpposite()))) continue;
+            if (width > storedLogs) continue;
             boolean valid = true;
-            BlockPos candidate = null;
             for (int i = 0; i < width; i++) {
                 BlockPos pos = start.relative(direction, i);
-                if (!level().getFluidState(pos).is(net.minecraft.tags.FluidTags.WATER)) {
+                if (!level().getFluidState(pos).is(net.minecraft.tags.FluidTags.WATER)
+                        || !level().getBlockState(pos.above()).isAir()) {
                     valid = false;
                     break;
                 }
-                if (candidate == null) candidate = pos;
             }
-            if (!valid || candidate == null) continue;
+            if (!valid) continue;
             BlockState log = Blocks.OAK_LOG.defaultBlockState().setValue(RotatedPillarBlock.AXIS, logAxis);
-            if (level().setBlock(candidate, log, 3)) {
-                storedLogs--;
-                return true;
+            boolean placedAny = false;
+            for (int i = 0; i < width; i++) {
+                if (level().setBlock(start.relative(direction, i), log, 3)) {
+                    storedLogs--;
+                    placedAny = true;
+                }
             }
+            if (placedAny) return true;
         }
         return false;
     }
