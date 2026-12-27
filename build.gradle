@@ -36,14 +36,16 @@ processResources {
     inputs.property 'version', project.version
     filesMatching('fabric.mod.json') { expand 'version': project.version }
 }
-tasks.named('sourcesJar') {
-    dependsOn tasks.named('decodeBeaverTexture')
-}
 
 java {
     toolchain { languageVersion = JavaLanguageVersion.of(25) }
     withSourcesJar()
 }
+
+tasks.named('sourcesJar') {
+    dependsOn tasks.named('decodeBeaverTexture')
+}
+
 jar {
     from('LICENSE') { rename { "${it}_${project.base.archivesName.get()}" } }
 }
