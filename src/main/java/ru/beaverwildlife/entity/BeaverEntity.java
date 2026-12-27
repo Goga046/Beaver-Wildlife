@@ -44,6 +44,7 @@ public class BeaverEntity extends Animal {
     private BlockPos targetTreeBase;
     private BlockPos strippingPos;
     private int approachRetryTicks;
+    private int targetSearchCooldown;
     private final ArrayDeque<BlockPos> branchLogs = new ArrayDeque<>();
 
     public BeaverEntity(EntityType<? extends Animal> type, Level level) { super(type, level); }
@@ -62,7 +63,7 @@ public class BeaverEntity extends Animal {
         goalSelector.addGoal(2, new BreedGoal(this, 1.0));
         goalSelector.addGoal(3, new TemptGoal(this, 1.1, stack -> stack.is(ItemTags.LOGS), false));
         goalSelector.addGoal(4, new FollowParentGoal(this, 1.15));
-        goalSelector.addGoal(5, new FollowMobGoal(this, 1.0, 5.0F, 10.0F));
+        goalSelector.addGoal(5, new FollowMobGoal(this, 1.1, 8.0F, 16.0F));
         goalSelector.addGoal(6, new RandomSwimmingGoal(this, 1.5, 30));
         goalSelector.addGoal(7, new RandomStrollGoal(this, 0.9));
         goalSelector.addGoal(8, new LookAtPlayerGoal(this, Player.class, 8.0F));
@@ -146,8 +147,12 @@ public class BeaverEntity extends Animal {
             return;
         }
 
+        if (targetSearchCooldown > 0) targetSearchCooldown--;
         if (targetTreeBase == null) {
-            if (random.nextInt(40) == 0) targetTreeBase = findNearbyTreeBase(10);
+            if (targetSearchCooldown <= 0) {
+                targetTreeBase = findNearbyTreeBase(16);
+                targetSearchCooldown = targetTreeBase == null ? 20 : 0;
+            }
             if (targetTreeBase == null) return;
         }
 
@@ -341,11 +346,18 @@ public class BeaverEntity extends Animal {
 
     private BlockPos findNearbyTreeBase(int radius) {
         BlockPos origin = blockPosition();
+        BlockPos best = null;
+        double bestDistance = Double.MAX_VALUE;
         for (BlockPos pos : BlockPos.betweenClosed(
                 origin.offset(-radius, -2, -radius), origin.offset(radius, 3, radius))) {
-            if (isTreeBase(pos)) return pos.immutable();
+            if (!isTreeBase(pos)) continue;
+            double distance = origin.distSqr(pos);
+            if (distance < bestDistance) {
+                bestDistance = distance;
+                best = pos.immutable();
+            }
         }
-        return null;
+        return best;
     }
 
     private boolean isTreeBase(BlockPos pos) {
@@ -361,14 +373,15 @@ public class BeaverEntity extends Animal {
     private BlockPos findApproachPosition(BlockPos logPos) {
         BlockPos best = null;
         double bestDistance = Double.MAX_VALUE;
-        for (Direction direction : Direction.Plane.HORIZONTAL) {
-            BlockPos candidate = logPos.relative(direction);
-            if (!level().getBlockState(candidate).isAir()
+        // Search a small ring: leaves, roots and uneven riverbanks can block adjacent cells.
+        for (BlockPos candidate : BlockPos.betweenClosed(
+                logPos.offset(-2, -1, -2), logPos.offset(2, 1, 2))) {
+            if (!level().getBlockState(candidate).getCollisionShape(level(), candidate).isEmpty()
                     || !level().getBlockState(candidate.below()).isSolid()) continue;
             double distance = distanceToSqr(candidate.getX() + 0.5, candidate.getY(), candidate.getZ() + 0.5);
             if (distance < bestDistance) {
                 bestDistance = distance;
-                best = candidate;
+                best = candidate.immutable();
             }
         }
         return best;
@@ -382,6 +395,7 @@ public class BeaverEntity extends Animal {
         chewTicks = 0;
         stripTicks = 0;
         approachRetryTicks = 0;
+        targetSearchCooldown = 10;
         getNavigation().stop();
     }
 }
