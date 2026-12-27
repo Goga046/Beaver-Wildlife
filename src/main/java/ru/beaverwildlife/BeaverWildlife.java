@@ -11,11 +11,6 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
-import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.state.BlockBehaviour;
-import net.minecraft.world.item.BlockItem;
-import net.minecraft.world.item.Item;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import ru.beaverwildlife.entity.BeaverEntity;
@@ -23,17 +18,6 @@ import ru.beaverwildlife.entity.BeaverEntity;
 public final class BeaverWildlife implements ModInitializer {
     public static final String MOD_ID = "beaverwildlife";
     public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
-
-    private static final ResourceKey<Block> BEAVER_DAM_KEY =
-            ResourceKey.create(Registries.BLOCK, id("beaver_dam"));
-    private static final ResourceKey<Item> BEAVER_DAM_ITEM_KEY =
-            ResourceKey.create(Registries.ITEM, id("beaver_dam"));
-
-    public static final Block BEAVER_DAM = Registry.register(BuiltInRegistries.BLOCK,
-            BEAVER_DAM_KEY, new Block(BlockBehaviour.Properties.ofFullCopy(Blocks.SPRUCE_PLANKS)
-                    .setId(BEAVER_DAM_KEY)));
-    public static final Item BEAVER_DAM_ITEM = Registry.register(BuiltInRegistries.ITEM,
-            BEAVER_DAM_ITEM_KEY, new BlockItem(BEAVER_DAM, new Item.Properties().setId(BEAVER_DAM_ITEM_KEY)));
 
     private static final ResourceKey<EntityType<?>> BEAVER_KEY =
             ResourceKey.create(Registries.ENTITY_TYPE, id("beaver"));
