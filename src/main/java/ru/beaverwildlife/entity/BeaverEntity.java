@@ -65,9 +65,7 @@ public class BeaverEntity extends Animal {
 
     @Override public boolean isFood(ItemStack stack) { return stack.is(ItemTags.LOGS); }
 
-    @Override
-    public boolean checkSpawnRules(ServerLevelAccessor level, EntitySpawnReason spawnReason) {
-        BlockPos feet = blockPosition();
+    public static boolean canSpawnNearWater(ServerLevelAccessor level, BlockPos feet) {
         if (level.getFluidState(feet).is(net.minecraft.tags.FluidTags.WATER)
                 || !level.getBlockState(feet.below()).isSolid()) return false;
         for (BlockPos pos : BlockPos.betweenClosed(
