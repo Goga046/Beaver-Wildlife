@@ -14,15 +14,19 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import ru.beaverwildlife.BeaverWildlife;
 
 public class BeaverEntity extends Animal {
-    private int damCooldown = 0;
-    private int chewCooldown = 0;
+    private static final int MAX_STORED_LOGS = 24;
+    private int storedLogs = 0;
+    private int gatherCooldown = 0;
 
     public BeaverEntity(EntityType<? extends Animal> type, Level level) { super(type, level); }
 
@@ -53,6 +57,18 @@ public class BeaverEntity extends Animal {
         return BeaverWildlife.BEAVER.create(level, EntitySpawnReason.BREEDING);
     }
 
+    public int getStoredLogs() { return storedLogs; }
+
+    @Override protected void readAdditionalSaveData(ValueInput input) {
+        super.readAdditionalSaveData(input);
+        storedLogs = Math.max(0, Math.min(MAX_STORED_LOGS, input.getIntOr("StoredLogs", 0)));
+    }
+
+    @Override protected void addAdditionalSaveData(ValueOutput output) {
+        super.addAdditionalSaveData(output);
+        output.putInt("StoredLogs", storedLogs);
+    }
+
     @Override protected SoundEvent getAmbientSound() { return SoundEvents.RABBIT_AMBIENT; }
     @Override protected SoundEvent getHurtSound(DamageSource source) { return SoundEvents.RABBIT_HURT; }
     @Override protected SoundEvent getDeathSound() { return SoundEvents.RABBIT_DEATH; }
@@ -60,51 +76,41 @@ public class BeaverEntity extends Animal {
     @Override public void tick() {
         super.tick();
         if (level().isClientSide() || isBaby()) return;
-        if (damCooldown > 0) damCooldown--;
-        if (chewCooldown > 0) chewCooldown--;
+        if (gatherCooldown > 0) gatherCooldown--;
 
-        if (chewCooldown == 0 && random.nextInt(160) == 0) {
-            BlockPos log = findNearbyLog(3);
-            if (log != null && level().getBlockState(log).is(BlockTags.LOGS)) {
-                level().destroyBlock(log, false, this);
-                chewCooldown = 500;
+        // A beaver only gathers wood when it has room in its own persistent stock.
+        if (storedLogs < MAX_STORED_LOGS && gatherCooldown == 0 && random.nextInt(80) == 0) {
+            BlockPos treeLog = findNearbyTreeLog(8);
+            if (treeLog != null && level().getBlockState(treeLog).is(BlockTags.LOGS)) {
+                // Do not create item drops: the harvested log is transferred into the beaver's stock.
+                if (level().destroyBlock(treeLog, false, this)) {
+                    storedLogs++;
+                    gatherCooldown = 240;
+                }
             }
-        }
-        if (damCooldown == 0 && random.nextInt(100) == 0 && isNearRiver()) {
-            buildDamStep();
-            damCooldown = 900 + random.nextInt(900);
         }
     }
 
-    private BlockPos findNearbyLog(int radius) {
+    private BlockPos findNearbyTreeLog(int radius) {
         BlockPos origin = blockPosition();
-        for (BlockPos pos : BlockPos.betweenClosed(origin.offset(-radius, -1, -radius), origin.offset(radius, 2, radius))) {
-            if (level().getBlockState(pos).is(BlockTags.LOGS)) return pos.immutable();
+        for (BlockPos pos : BlockPos.betweenClosed(
+                origin.offset(-radius, -2, -radius), origin.offset(radius, 5, radius))) {
+            BlockState state = level().getBlockState(pos);
+            if (!state.is(BlockTags.LOGS)) continue;
+            // Only consider logs with nearby leaf blocks: isolated player-placed logs and log piles
+            // are not treated as trees. This is a conservative vanilla-world heuristic.
+            boolean hasLeaves = false;
+            for (BlockPos leafPos : BlockPos.betweenClosed(
+                    pos.offset(-3, -3, -3), pos.offset(3, 3, 3))) {
+                if (level().getBlockState(leafPos).is(BlockTags.LEAVES)) {
+                    hasLeaves = true;
+                    break;
+                }
+            }
+            if (hasLeaves && !level().getBlockState(pos.above()).is(BlockTags.LOGS)) {
+                return pos.immutable();
+            }
         }
         return null;
-    }
-
-    private boolean isNearRiver() {
-        BlockPos origin = blockPosition();
-        for (BlockPos pos : BlockPos.betweenClosed(origin.offset(-4, -1, -4), origin.offset(4, 1, 4))) {
-            if (level().getBlockState(pos).is(Blocks.WATER)) return true;
-        }
-        return false;
-    }
-
-    private void buildDamStep() {
-        BlockPos origin = blockPosition();
-        BlockPos[] candidates = {origin.north(), origin.south(), origin.east(), origin.west(),
-                origin.north(2), origin.south(2), origin.east(2), origin.west(2)};
-        for (BlockPos pos : candidates) {
-            if (level().getBlockState(pos).is(Blocks.WATER) && level().getBlockState(pos.above()).isAir()) {
-                level().setBlockAndUpdate(pos, BeaverWildlife.BEAVER_DAM.defaultBlockState());
-                return;
-            }
-        }
-    }
-
-    @Override public void die(DamageSource source) {
-        super.die(source);
     }
 }
