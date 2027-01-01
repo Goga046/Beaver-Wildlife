@@ -168,8 +168,10 @@ public class BeaverEntity extends Animal {
         // A material quota gives the beaver a clear work cycle: harvest, travel
         // to a river bank, then spend its stored logs on a dam.
         if (damApproach != null || storedLogs >= woodGoal) {
-            clearHarvestTarget();
-            if (damApproach == null) damApproach = findDamApproach(32);
+            if (damApproach == null) {
+                clearHarvestTarget();
+                damApproach = findDamApproach(32);
+            }
             if (damApproach != null) {
                 double damDistance = distanceToSqr(damApproach.getX() + 0.5,
                         damApproach.getY(), damApproach.getZ() + 0.5);
