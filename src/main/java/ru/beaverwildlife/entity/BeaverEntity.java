@@ -96,17 +96,20 @@ public class BeaverEntity extends Animal {
         super.aiStep();
         var movement = getAttribute(Attributes.MOVEMENT_SPEED);
         if (movement != null) movement.setBaseValue(isInWater() ? 0.50 : 0.22);
-        // Periodically dive below the surface to explore deeper river channels.
+        // Actively initiate dives from the surface, then explore submerged river space.
         if (!level().isClientSide() && !isBaby()) {
             if (diveCooldown > 0) diveCooldown--;
-            if (isInWater() && isUnderWater() && diveCooldown <= 0) {
-                diveCooldown = 100 + random.nextInt(160);
-                BlockPos below = blockPosition().below(1 + random.nextInt(3));
+            if (isInWater() && diveCooldown <= 0) {
+                int depth = isUnderWater() ? 2 + random.nextInt(2) : 1 + random.nextInt(2);
+                BlockPos below = blockPosition().below(depth);
                 if (level().getFluidState(below).is(net.minecraft.tags.FluidTags.WATER)) {
-                    getNavigation().moveTo(below.getX() + 0.5, below.getY(), below.getZ() + 0.5, 1.0);
+                    getNavigation().moveTo(below.getX() + 0.5, below.getY() + 0.2, below.getZ() + 0.5, 1.15);
+                    diveCooldown = isUnderWater() ? 100 : 35;
+                } else {
+                    diveCooldown = 40;
                 }
             } else if (!isInWater() && diveCooldown <= 0) {
-                diveCooldown = 80;
+                diveCooldown = 60;
             }
         }
     }
@@ -284,7 +287,7 @@ public class BeaverEntity extends Animal {
      */
     private boolean tryBuildDamSection() {
         BlockPos origin = blockPosition();
-        for (int dy = -1; dy <= 1; dy++) {
+        for (int dy = -3; dy <= 3; dy++) {
             for (int dx = -12; dx <= 12; dx++) {
                 for (int dz = -12; dz <= 12; dz++) {
                     BlockPos center = origin.offset(dx, dy, dz);
@@ -310,7 +313,7 @@ public class BeaverEntity extends Animal {
                 BlockPos pos = start.relative(direction, i);
                 if (!level().getFluidState(pos).is(net.minecraft.tags.FluidTags.WATER)
                         || !isRiverBiome(pos)
-                        || !level().getBlockState(pos.above()).isAir()) {
+                        || !level().getBlockState(pos).getCollisionShape(level(), pos).isEmpty()) {
                     valid = false;
                     break;
                 }
