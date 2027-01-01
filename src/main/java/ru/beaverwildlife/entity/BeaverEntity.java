@@ -46,6 +46,8 @@ public class BeaverEntity extends Animal {
     private int approachRetryTicks;
     private int targetSearchCooldown;
     private int diveCooldown;
+    private int woodGoal = 10;
+    private BlockPos damApproach;
     private final ArrayDeque<BlockPos> branchLogs = new ArrayDeque<>();
 
     public BeaverEntity(EntityType<? extends Animal> type, Level level) { super(type, level); }
@@ -120,6 +122,9 @@ public class BeaverEntity extends Animal {
         chewTicks = Math.max(0, input.getIntOr("ChewTicks", 0));
         stripTicks = Math.max(0, input.getIntOr("StripTicks", 0));
         buildCooldown = Math.max(0, input.getIntOr("BuildCooldown", 0));
+        woodGoal = Math.max(10, Math.min(15, input.getIntOr("WoodGoal", 10)));
+        damApproach = input.getInt("DamX").isPresent()
+                ? new BlockPos(input.getIntOr("DamX", 0), input.getIntOr("DamY", 0), input.getIntOr("DamZ", 0)) : null;
         targetTreeBase = input.getInt("TreeX").isPresent()
                 ? new BlockPos(input.getIntOr("TreeX", 0), input.getIntOr("TreeY", 0), input.getIntOr("TreeZ", 0)) : null;
         strippingPos = input.getInt("StripX").isPresent()
@@ -132,6 +137,12 @@ public class BeaverEntity extends Animal {
         output.putInt("ChewTicks", chewTicks);
         output.putInt("StripTicks", stripTicks);
         output.putInt("BuildCooldown", buildCooldown);
+        output.putInt("WoodGoal", woodGoal);
+        if (damApproach != null) {
+            output.putInt("DamX", damApproach.getX());
+            output.putInt("DamY", damApproach.getY());
+            output.putInt("DamZ", damApproach.getZ());
+        }
         if (targetTreeBase != null) {
             output.putInt("TreeX", targetTreeBase.getX());
             output.putInt("TreeY", targetTreeBase.getY());
@@ -153,12 +164,39 @@ public class BeaverEntity extends Animal {
         if (level().isClientSide() || isBaby()) return;
 
         if (buildCooldown > 0) buildCooldown--;
-        if (storedLogs >= 5 && buildCooldown == 0) {
-            if (tryBuildDamSection()) {
-                buildCooldown = 200;
+
+        // A material quota gives the beaver a clear work cycle: harvest, travel
+        // to a river bank, then spend its stored logs on a dam.
+        if (damApproach != null || storedLogs >= woodGoal) {
+            clearHarvestTarget();
+            if (damApproach == null) damApproach = findDamApproach(32);
+            if (damApproach != null) {
+                double damDistance = distanceToSqr(damApproach.getX() + 0.5,
+                        damApproach.getY(), damApproach.getZ() + 0.5);
+                if (damDistance > 9.0) {
+                    if (getNavigation().isDone() || tickCount % 40 == 0) {
+                        getNavigation().moveTo(damApproach.getX() + 0.5,
+                                damApproach.getY(), damApproach.getZ() + 0.5, 1.0);
+                    }
+                    return;
+                }
+                getNavigation().stop();
+                if (buildCooldown == 0) {
+                    if (tryBuildDamSection()) {
+                        buildCooldown = 40;
+                        if (storedLogs < 5) {
+                            damApproach = null;
+                            woodGoal = 10 + random.nextInt(6);
+                        }
+                    } else {
+                        damApproach = null;
+                        buildCooldown = 100;
+                    }
+                }
                 return;
             }
-            buildCooldown = 100;
+            if (buildCooldown == 0) buildCooldown = 100;
+            if (storedLogs >= MAX_STORED_LOGS) return;
         }
 
         if (storedLogs >= MAX_STORED_LOGS) {
@@ -278,6 +316,33 @@ public class BeaverEntity extends Animal {
             storedLogs++;
         }
         strippingPos = current.above();
+    }
+
+    /**
+     * Chooses a reachable dry bank beside a river. The dam placement routine
+     * then validates the actual channel crossing before changing any blocks.
+     */
+    private BlockPos findDamApproach(int radius) {
+        BlockPos origin = blockPosition();
+        BlockPos best = null;
+        double bestDistance = Double.MAX_VALUE;
+        for (BlockPos water : BlockPos.betweenClosed(
+                origin.offset(-radius, -6, -radius), origin.offset(radius, 6, radius))) {
+            if (!level().getFluidState(water).is(net.minecraft.tags.FluidTags.WATER)
+                    || !isRiverBiome(water)) continue;
+            for (Direction direction : Direction.Plane.HORIZONTAL) {
+                BlockPos bank = water.relative(direction);
+                BlockPos above = bank.above();
+                if (!isBank(bank) || !level().getBlockState(above).getCollisionShape(level(), above).isEmpty()
+                        || !level().getFluidState(above).isEmpty()) continue;
+                double distance = origin.distSqr(bank);
+                if (distance < bestDistance) {
+                    bestDistance = distance;
+                    best = above.immutable();
+                }
+            }
+        }
+        return best;
     }
 
     /**
